@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 
 TAB_ROLE = Qt.UserRole
 BLOCK_ROLE = Qt.UserRole + 1
+PAD_LEFT = 8          # margine fra il bordo della finestra e il pannello
 
 
 def _section_label(text):
@@ -45,7 +46,7 @@ class SidePanel(QDockWidget):
         self.files.setSelectionMode(QAbstractItemView.SingleSelection)
         self.files.header().setSectionResizeMode(0, QHeaderView.Interactive)
         self.files.header().setStretchLastSection(True)
-        self.files.setColumnWidth(0, 150)
+        self.files.setColumnWidth(0, 175)
         self.files.itemClicked.connect(self._file_clicked)
         self.files.itemActivated.connect(self._file_clicked)
         self.files.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -73,7 +74,15 @@ class SidePanel(QDockWidget):
         split.setStretchFactor(0, 3)
         split.setStretchFactor(1, 2)
         split.setChildrenCollapsible(False)
-        self.setWidget(split)
+        # un po' di respiro: il pannello non parte attaccato al bordo della finestra
+        box = QWidget()
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(PAD_LEFT, 4, 4, 6)
+        lay.addWidget(split)
+        self.setWidget(box)
+        item_pad = "QTreeView::item { padding: 2px 0px 2px 4px; }"
+        self.files.setStyleSheet(item_pad)
+        self.outline.setStyleSheet(item_pad)
 
         self._outline_timer = QTimer(self)
         self._outline_timer.setSingleShot(True)
