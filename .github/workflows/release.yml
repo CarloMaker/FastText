@@ -36,7 +36,7 @@ jobs:
         run: python -c "import ftcore, ftsearch, fttextops, ftpanels, fasttext; print('ok', ftcore.APP_VERSION)"
 
       - name: Crea FastText.exe
-        run: python -m PyInstaller --noconfirm --clean --windowed --name FastText --icon fasttext.ico --hidden-import ftcore --hidden-import ftsearch --hidden-import fttextops --hidden-import ftpanels fasttext.py
+        run: python -m PyInstaller --noconfirm --clean --windowed --name FastText --icon fasttext.ico --hidden-import ftcore --hidden-import ftsearch --hidden-import fttextops --hidden-import ftpanels --hidden-import ftsession fasttext.py
 
       - name: Prepara lo zip
         shell: pwsh

@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+import uuid
 
 from PySide6.QtCore import Qt, QUrl, QSettings, QDateTime, QMimeData, Signal, QSize, QRectF, QPointF, QTimer, QEvent, QByteArray
 from PySide6.QtGui import (
@@ -38,6 +39,7 @@ from ftcore import (
     is_rule_format, HEADING_KINDS, is_dark, table_widths, apply_table_widths,
 )
 from ftpanels import SidePanel
+from ftsession import SessionManager, file_mtime
 import fttextops as ops
 from ftsearch import ResultsDock, SearchController, SearchDialog, compile_pattern, find_matches, Opts
 
@@ -741,6 +743,9 @@ class DocTab(QWidget):
         self.kind = None
         DocTab._untitled += 1
         self.untitled_name = f"Nuovo {DocTab._untitled}"
+        self.backup_id = uuid.uuid4().hex   # nome del backup automatico (vedi ftsession.py)
+        self.backup_dirty = False           # testo cambiato dall'ultimo backup
+        self.disk_mtime = None              # data del file su disco quando e' stato aperto/salvato
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(self.editor)
@@ -815,9 +820,10 @@ KIND_LABEL = {"ftx": "FastText", "docx": "Word (semplificato)", "txt": "Testo", 
 
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, primary=True):
         super().__init__()
         self.settings = QSettings("FastText", "FastText")
+        self.session = SessionManager(self, enabled=primary)
         self.zoom_delta = 0
         self.closed_paths = []
         self.last_opts = None
@@ -900,6 +906,8 @@ class MainWindow(QMainWindow):
         ed = t.editor
         ed.openFileRequested.connect(self.open_path)
         ed.document().modificationChanged.connect(lambda _m, t=t: self.update_tab(t))
+        ed.document().modificationChanged.connect(lambda m, t=t: None if m else self.session.discard(t))
+        ed.document().contentsChanged.connect(lambda t=t: setattr(t, "backup_dirty", True))
         ed.cursorPositionChanged.connect(self.update_status)
         ed.selectionChanged.connect(self.update_status)
         ed.document().contentsChanged.connect(lambda t=t: self.side.schedule_outline() if t is self.tabs.currentWidget() else None)
@@ -939,6 +947,7 @@ class MainWindow(QMainWindow):
         if t.path:
             self.closed_paths.append(t.path)
         self.tabs.removeTab(self.tabs.indexOf(t))
+        self.session.discard(t)
         t.deleteLater()
         if self.tabs.count() == 0:
             self.new_tab()
@@ -1050,6 +1059,13 @@ class MainWindow(QMainWindow):
         self.act(m, "Esporta in Word (.docx)...", lambda: self.export("docx"))
         self.act(m, "Esporta in PDF...", lambda: self.export("pdf"))
         self.act(m, "Stampa...", self.print_doc, QKeySequence.Print)
+        m.addSeparator()
+        self.a_snapshot = self.act(m, "Ricorda le modifiche non salvate alla chiusura", self.toggle_snapshot)
+        self.a_snapshot.setCheckable(True)
+        self.a_snapshot.setChecked(self.settings.value("snapshot", True, type=bool))
+        self.a_snapshot.setToolTip("Come Notepad++: alla chiusura non chiede di salvare e alla riapertura "
+                                   "ritrovi tutte le schede, anche quelle mai salvate.")
+        m.setToolTipsVisible(True)
         m.addSeparator()
         self.act(m, "Esci", self.close, "Alt+F4")
 
@@ -1355,6 +1371,7 @@ class MainWindow(QMainWindow):
         t.editor.set_model(model)
         QApplication.restoreOverrideCursor()
         t.path, t.kind = path, kind
+        t.disk_mtime = file_mtime(path)
         self.settings.setValue("lastdir", os.path.dirname(path))
         self.add_recent(path)
         self.update_tab(t)
@@ -1382,6 +1399,7 @@ class MainWindow(QMainWindow):
         t.store.data = store.data
         t.editor.set_model(model)
         t.kind = kind
+        t.disk_mtime = file_mtime(t.path)
         self.update_tab(t)
 
     def save(self, t=None):
@@ -1467,6 +1485,7 @@ class MainWindow(QMainWindow):
         except Exception as ex:
             QMessageBox.critical(self, APP_NAME, f"Errore durante il salvataggio:\n{ex}")
             return False
+        t.disk_mtime = file_mtime(path)
         t.editor.document().setModified(False)
         self.update_tab(t)
         self.statusBar().showMessage(f"Salvato: {path}", 3000)
@@ -1731,8 +1750,16 @@ class MainWindow(QMainWindow):
                           "Apre anche i file Word (.docx) in vista semplificata.")
 
     # ---- sessione -----------------------------------------------------
+    def toggle_snapshot(self):
+        self.settings.setValue("snapshot", self.a_snapshot.isChecked())
+        self.statusBar().showMessage(
+            "Alla chiusura FastText ricorderà le modifiche non salvate." if self.a_snapshot.isChecked() else
+            "Alla chiusura FastText chiederà se salvare le modifiche.", 4000)
+
     def restore_session(self):
-        paths = self.settings.value("session", []) or []
+        if self.session.restore():          # sessione completa (ftsession.py)
+            return
+        paths = self.settings.value("session", []) or []    # sessione delle versioni precedenti
         if isinstance(paths, str):
             paths = [paths]
         cur = self.settings.value("session_current", "")
@@ -1743,13 +1770,17 @@ class MainWindow(QMainWindow):
             self.tabs.setCurrentWidget(self.tab_for_path(cur))
 
     def closeEvent(self, e):
-        for t in self.all_tabs():
-            if not self.maybe_save(t):
-                e.ignore()
-                return
-        self.settings.setValue("session", [t.path for t in self.all_tabs() if t.path])
-        cur = self.tabs.currentWidget()
-        self.settings.setValue("session_current", cur.path if cur is not None and cur.path else "")
+        if not self.session.snapshot:       # comportamento classico: chiede per ogni scheda
+            for t in self.all_tabs():
+                if not self.maybe_save(t):
+                    e.ignore()
+                    return
+        # con lo snapshot le modifiche non salvate finiscono nei backup e tornano alla riapertura
+        self.session.on_close()
+        if not self.session.enabled:        # finestra in piu' (--new-window): solo i percorsi
+            self.settings.setValue("session", [t.path for t in self.all_tabs() if t.path])
+            cur = self.tabs.currentWidget()
+            self.settings.setValue("session_current", cur.path if cur is not None and cur.path else "")
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.setValue("winstate", self.saveState())
         e.accept()
@@ -1855,10 +1886,11 @@ def main():
             pass
     app.setWindowIcon(make_icon())
     apply_theme(app, QSettings("FastText", "FastText").value("theme", "light"))
-    w = MainWindow()
+    w = MainWindow(primary="--new-window" not in sys.argv)
     w._server = start_server(w)
     if w.settings.value("restore_session", True, type=bool):
         w.restore_session()
+    w.session.start()
     for a in args:
         if os.path.isfile(a):
             w.open_path(a)

@@ -9,6 +9,7 @@ L'ultima versione pronta da usare (senza installare Python) è nelle
 
 ## Funzioni
 - Schede multiple, pannello laterale con l'elenco dei file aperti e la struttura del documento
+- Alla riapertura tornano tutte le schede, anche quelle mai salvate o con modifiche non salvate (come Notepad++)
 - Intestazioni (Ctrl+1/2/3) e linee di separazione
 - Tabelle (Ctrl+T) e immagini incollate (Ctrl+V) o trascinate
 - Ricerca avanzata: normale, estesa, espressioni regolari; trova tutti, nei tab aperti e nei file di una cartella
@@ -34,6 +35,7 @@ Dettagli e scorciatoie in [LEGGIMI.txt](LEGGIMI.txt).
 | `ftsearch.py` | ricerca e sostituzione |
 | `fttextops.py` | maiuscole/minuscole e operazioni sulle righe |
 | `ftpanels.py` | pannello laterale (file aperti, struttura) |
+| `ftsession.py` | sessione: backup automatico delle modifiche non salvate e ripristino delle schede |
 
 ## Pubblicare una nuova versione
 ```

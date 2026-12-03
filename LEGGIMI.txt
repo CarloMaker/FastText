@@ -19,7 +19,15 @@ Schede (come Notepad++)
     apri cartella, ricarica dal disco
   Le schede si trascinano per riordinarle. Il pallino ● = modifiche non salvate.
   Ctrl+S salva, Ctrl+Alt+S salva con nome, Ctrl+Shift+S salva tutto
-  Alla riapertura del programma tornano i file che avevi aperti.
+  Alla riapertura del programma tornano tutte le schede che avevi aperto, come in
+  Notepad++: anche le schede "Nuovo" mai salvate e i file con modifiche non salvate
+  (restano con il pallino ●). Chiudendo FastText non ti chiede piu' se salvare.
+  Le copie di sicurezza si aggiornano ogni 5 secondi in %APPDATA%\FastText\backup,
+  quindi si ritrovano anche dopo un crash o un'interruzione di corrente.
+  Se nel frattempo un file e' stato cambiato da un altro programma, FastText avvisa
+  (File > Ricarica dal disco per prendere la versione del disco).
+  Per tornare al vecchio comportamento (chiede di salvare alla chiusura):
+  File > Ricorda le modifiche non salvate alla chiusura.
   Se FastText e' gia' aperto, i file aperti con doppio clic arrivano in una nuova scheda.
 
 Pannello a sinistra (F8 per mostrarlo/nasconderlo)
