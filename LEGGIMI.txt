@@ -59,6 +59,18 @@ Ricerca (menu Cerca)
   Sostituisci nei file: solo .ftx e .txt (i .docx non vengono toccati);
     chiede conferma e non si puo' annullare.
 
+Unire piu' log (menu File > Unisci log per data e ora, Ctrl+Shift+M)
+  Per seguire un flusso che passa da frontend a backend senza riordinare a mente
+  le righe dei due log. Si sceglie quali log unire: le schede aperte che sembrano
+  log sono gia' nell'elenco, altri file si aggiungono con "Aggiungi file...".
+  Il risultato si apre in una nuova scheda, con tutte le righe ordinate per data e ora.
+  Ogni riga inizia con l'etichetta del file ([FE], [BE]...; si cambia nell'elenco)
+  ed e' colorata in base al file; le righe con ERROR sono in rosso.
+  Date riconosciute a inizio riga:  20260903 12:52:51.431   2026-09-03 12:52:51,431
+  Le righe senza data (stack trace, JSON su piu' righe) restano attaccate alla riga
+  che le precede. A parita' di orario viene prima il file piu' in alto nell'elenco.
+  I file originali non vengono toccati; il log unito si salva come un testo qualsiasi.
+
 Testo (menu Modifica, anche dal tasto destro)
   Maiuscole/minuscole (sulla selezione, o sulla parola sotto il cursore):
     Ctrl+Shift+U MAIUSCOLO     Ctrl+U minuscolo

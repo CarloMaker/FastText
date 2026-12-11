@@ -13,6 +13,7 @@ L'ultima versione pronta da usare (senza installare Python) è nelle
 - Intestazioni (Ctrl+1/2/3) e linee di separazione
 - Tabelle (Ctrl+T) e immagini incollate (Ctrl+V) o trascinate
 - Ricerca avanzata: normale, estesa, espressioni regolari; trova tutti, nei tab aperti e nei file di una cartella
+- Unione di log (Ctrl+Shift+M): piu' log, per esempio frontend e backend, in un'unica vista ordinata per data e ora, con un colore per file
 - Maiuscole/minuscole e operazioni sulle righe (ordina, duplica, sposta, rimuovi duplicati...)
 - Apre i file Word (.docx) in vista semplificata; esporta in Word e PDF
 
@@ -36,6 +37,7 @@ Dettagli e scorciatoie in [LEGGIMI.txt](LEGGIMI.txt).
 | `fttextops.py` | maiuscole/minuscole e operazioni sulle righe |
 | `ftpanels.py` | pannello laterale (file aperti, struttura) |
 | `ftsession.py` | sessione: backup automatico delle modifiche non salvate e ripristino delle schede |
+| `ftlogmerge.py` | unione di piu' log ordinati per data e ora |
 
 ## Pubblicare una nuova versione
 ```

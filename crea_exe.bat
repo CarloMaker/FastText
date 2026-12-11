@@ -17,7 +17,7 @@ echo Installo PyInstaller...
 if errorlevel 1 goto fail
 
 echo Creo l'eseguibile (ci vuole qualche minuto)...
-%PY% -m PyInstaller --noconfirm --clean --windowed --name FastText --icon fasttext.ico --hidden-import ftcore --hidden-import ftsearch --hidden-import fttextops --hidden-import ftpanels --hidden-import ftsession fasttext.py
+%PY% -m PyInstaller --noconfirm --clean --windowed --name FastText --icon fasttext.ico --hidden-import ftcore --hidden-import ftsearch --hidden-import fttextops --hidden-import ftpanels --hidden-import ftsession --hidden-import ftlogmerge fasttext.py
 if errorlevel 1 goto fail
 
 echo.

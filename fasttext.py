@@ -42,6 +42,7 @@ from ftpanels import SidePanel
 from ftsession import SessionManager, file_mtime
 import fttextops as ops
 from ftsearch import ResultsDock, SearchController, SearchDialog, compile_pattern, find_matches, Opts
+from ftlogmerge import LogHighlighter, LogMergeDialog, is_merged_document, merge as merge_log_sources
 
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp")
 DOC_EXTS = (".ftx", ".docx", ".txt", ".md")
@@ -813,8 +814,8 @@ def make_icon():
 #  Finestra principale
 # ---------------------------------------------------------------------------
 
-FILTER_OPEN = ("Tutti i documenti (*.ftx *.docx *.txt *.md);;FastText (*.ftx);;Word (*.docx);;"
-               "Testo (*.txt);;Markdown (*.md);;Tutti i file (*)")
+FILTER_OPEN = ("Tutti i documenti (*.ftx *.docx *.txt *.md *.log);;FastText (*.ftx);;Word (*.docx);;"
+               "Testo (*.txt);;Markdown (*.md);;Log (*.log);;Tutti i file (*)")
 FILTER_SAVE = "FastText (*.ftx);;Word semplificato (*.docx);;Testo semplice (*.txt)"
 KIND_LABEL = {"ftx": "FastText", "docx": "Word (semplificato)", "txt": "Testo", "md": "Markdown", None: "Nuovo"}
 
@@ -1048,6 +1049,7 @@ class MainWindow(QMainWindow):
         self.recent_menu.aboutToShow.connect(self.fill_recent)
         self.act(m, "Riapri la scheda chiusa", self.reopen_closed, "Ctrl+Shift+T")
         self.act(m, "Ricarica dal disco", lambda: self.reload_tab(self.current))
+        self.act(m, "Unisci log per data e ora...", self.merge_logs, "Ctrl+Shift+M")
         m.addSeparator()
         a_save = self.act(m, "Salva", lambda: self.save(), QKeySequence.Save, S.SP_DialogSaveButton)
         self.act(m, "Salva con nome...", lambda: self.save_as(), "Ctrl+Alt+S")
@@ -1372,6 +1374,7 @@ class MainWindow(QMainWindow):
         QApplication.restoreOverrideCursor()
         t.path, t.kind = path, kind
         t.disk_mtime = file_mtime(path)
+        self.attach_log_colors(t)
         self.settings.setValue("lastdir", os.path.dirname(path))
         self.add_recent(path)
         self.update_tab(t)
@@ -1749,6 +1752,36 @@ class MainWindow(QMainWindow):
                           "Formato .ftx = ZIP con <i>content.md</i> + cartella <i>images</i>.<br>"
                           "Apre anche i file Word (.docx) in vista semplificata.")
 
+    # ---- unione dei log (ftlogmerge.py) -------------------------------
+    def merge_logs(self):
+        d = LogMergeDialog(self)
+        if d.exec() != QDialog.Accepted:
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            sources = d.sources()
+            lines, entries = merge_log_sources(sources)
+        except OSError as ex:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.critical(self, APP_NAME, f"Impossibile leggere il file:\n{ex}")
+            return
+        cur = self.tabs.currentWidget()
+        t = cur if (cur is not None and cur.pristine()) else self.new_tab()
+        t.untitled_name = "Log unito (" + " + ".join(lab for lab, _ in sources) + ")"
+        t.editor.set_model([("p", [ln]) for ln in lines] or [("p", [""])])
+        t.editor.document().setModified(True)      # come una scheda nuova con testo: va salvata o finisce nel backup
+        self.attach_log_colors(t)
+        QApplication.restoreOverrideCursor()
+        self.update_tab(t)
+        self.tabs.setCurrentWidget(t)
+        self.statusBar().showMessage(
+            f"Uniti {len(sources)} log: {entries} voci, {len(lines)} righe ordinate per data e ora", 6000)
+
+    def attach_log_colors(self, t):
+        """Colora per file le righe di un log unito ([FE] ..., [BE] ...); gli altri documenti restano come sono."""
+        if getattr(t, "log_colors", None) is None and is_merged_document(t.editor.document()):
+            t.log_colors = LogHighlighter(t.editor.document())
+
     # ---- sessione -----------------------------------------------------
     def toggle_snapshot(self):
         self.settings.setValue("snapshot", self.a_snapshot.isChecked())
@@ -1757,6 +1790,11 @@ class MainWindow(QMainWindow):
             "Alla chiusura FastText chiederà se salvare le modifiche.", 4000)
 
     def restore_session(self):
+        self._restore_session()
+        for t in self.all_tabs():
+            self.attach_log_colors(t)
+
+    def _restore_session(self):
         if self.session.restore():          # sessione completa (ftsession.py)
             return
         paths = self.settings.value("session", []) or []    # sessione delle versioni precedenti

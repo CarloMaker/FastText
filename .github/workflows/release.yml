@@ -33,10 +33,10 @@ jobs:
       - name: Controllo rapido (i moduli si caricano)
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -c "import ftcore, ftsearch, fttextops, ftpanels, fasttext; print('ok', ftcore.APP_VERSION)"
+        run: python -c "import ftcore, ftsearch, fttextops, ftlogmerge , ftpanels, fasttext; print('ok', ftcore.APP_VERSION)"
 
       - name: Crea FastText.exe
-        run: python -m PyInstaller --noconfirm --clean --windowed --name FastText --icon fasttext.ico --hidden-import ftcore --hidden-import ftsearch --hidden-import fttextops --hidden-import ftpanels --hidden-import ftsession fasttext.py
+        run: python -m PyInstaller --noconfirm --clean --windowed --name FastText --icon fasttext.ico --hidden-import ftcore --hidden-import ftsearch --hidden-import fttextops --hidden-import ftpanels --hidden-import ftsession --hidden-import ftlogmerge fasttext.py
 
       - name: Prepara lo zip
         shell: pwsh
